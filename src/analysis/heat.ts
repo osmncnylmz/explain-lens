@@ -3,15 +3,11 @@ export type ThemeMode = 'light' | 'dark'
 /**
  * The heat ramps.
  *
- * Both ramps vary **lightness monotonically** as well as hue, so the ordering
- * survives every kind of colour-vision deficiency and greyscale printing. They
- * deliberately avoid a red-to-green axis: the hue travels from neutral to
- * amber to rust (light theme) and from near-background to bright gold (dark
- * theme), which are the two directions that stay distinguishable for
- * deuteranopia and protanopia alike.
- *
- * Colour is never the only channel - every heat swatch in the UI is paired
- * with the percentage it encodes.
+ * Hue on its own is worthless to a red-green dichromat, so lightness carries
+ * the same ordering the hue does: neutral through amber to rust in the light
+ * theme, near-background up to bright gold in the dark one. Nothing crosses a
+ * red-to-green axis. Nudging a stop because it looks better will trip the
+ * monotonic-luminance check in heat.test.ts, which is what that check is for.
  */
 const RAMPS: Record<ThemeMode, readonly string[]> = {
   light: ['#e2e8f0', '#efd9a8', '#e8b464', '#d98432', '#b3521c', '#7c2d12'],
@@ -35,11 +31,9 @@ export function clamp01(value: number): number {
 }
 
 /**
- * Maps a node's share of total execution time onto the 0..1 heat scale.
- *
- * The scale saturates at half the query: a node that owns 50% or more of the
- * runtime is as hot as the palette goes, because past that point the exact
- * number stops changing what you would do about it.
+ * Where the scale tops out. A node owning half the runtime is already as hot
+ * as the palette goes; past that the exact number stops changing what you
+ * would do about it.
  */
 export const HEAT_SATURATION_SHARE = 0.5
 

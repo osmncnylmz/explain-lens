@@ -144,7 +144,8 @@ describe('nesting', () => {
       'Aggregate',
       'CTE Scan',
     ])
-    expect(plan.nodes[1]!.isCteInitPlan).toBe(true)
+    expect(plan.nodes[1]!.parentRelationship).toBe('InitPlan')
+    expect(plan.nodes[1]!.subplanName).toBe('CTE totals')
     expect(plan.nodes[2]!.cteName).toBe('totals')
   })
 
@@ -190,7 +191,7 @@ describe('error messages', () => {
   })
 
   it('explains an empty array', () => {
-    expect(err('[]').message).toMatch(/empty array/)
+    expect(err('[]').message).toMatch(/array is empty/)
   })
 
   it('lists the keys it did find when there is no Plan', () => {

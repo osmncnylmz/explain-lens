@@ -3,7 +3,6 @@ import type { SamplePlan } from '../samples'
 import { ChevronDown, ChevronRight, CloseIcon } from './Icons'
 import { CodeBlock } from './primitives'
 
-/** Context strip shown above a bundled sample, explaining what it demonstrates. */
 export function SamplePreamble({
   sample,
   onDismiss,

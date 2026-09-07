@@ -58,8 +58,6 @@ function Connector({ width, isLast }: { width: number; isLast: boolean }) {
   )
 }
 
-/* -------------------------------------------------------------------------- */
-
 function ariaLabelFor(node: PlanNode, findings: readonly Finding[], hasTimings: boolean): string {
   const parts = [node.label]
   if (hasTimings) {
@@ -178,8 +176,6 @@ function TreeItem(props: TreeItemProps) {
   )
 }
 
-/* -------------------------------------------------------------------------- */
-
 function ancestorIdsOf(plan: ParsedPlan, nodeId: string): string[] {
   const ids: string[] = []
   let parentId = plan.byId.get(nodeId)?.parentId ?? null
@@ -282,8 +278,8 @@ export function PlanTree({
     })
   }, [])
 
-  // Bringing the selected node into view is a DOM side effect, so it stays in
-  // an effect - it must run after the ancestors above have been expanded.
+  // Scrolling has to happen after the expansion above has flushed, or the row
+  // is not in the DOM yet to scroll to.
   useEffect(() => {
     if (selectedId === null) return
     const frame = requestAnimationFrame(() => {

@@ -53,7 +53,7 @@ export const nestedLoopRule: Rule = nodeRule({
         targetName(scan) +
         ' reading ' +
         formatRows(rowsPerPass) +
-        ' rows - ' +
+        ' rows. That is ' +
         formatRows(rowsExamined) +
         ' rows in total, ' +
         formatDuration(innerWork) +
@@ -61,13 +61,13 @@ export const nestedLoopRule: Rule = nodeRule({
       impact:
         'Nested loop cost is outer rows times inner cost. Without an index on the inner side ' +
         'that product grows with both tables, so the query degrades as the data does. ' +
-        'Note that the inner node reports its time per loop, which is why this is easy to miss.',
+        'The inner node reports its time per loop, which is why this is easy to miss.',
       suggestion:
         'Add an index on ' +
         targetName(scan) +
         ' covering the join condition so the inner side becomes an index scan. If no useful ' +
         'index is possible, let the planner build a hash join instead (check enable_hashjoin, ' +
-        'and give it enough work_mem) - a single pass over both inputs beats ' +
+        'and give it enough work_mem): a single pass over both inputs beats ' +
         formatRows(inner.loops) +
         ' passes over one.',
       weight: 1 + innerWork / Math.max(plan.summary.totalTimeMs, 0.0001),

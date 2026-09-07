@@ -8,9 +8,9 @@
  *
  * Run with: npm run samples:generate
  *
- * Absolute timings differ between runs and machines (the committed plans come
- * from one run on WASM), but the plan *shapes* — the pathologies each scenario
- * is meant to demonstrate — are reproducible.
+ * Absolute timings differ between runs and machines; the committed numbers are
+ * from one run under WASM. The plan shapes are reproducible, which is the part
+ * each scenario is here to demonstrate.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'

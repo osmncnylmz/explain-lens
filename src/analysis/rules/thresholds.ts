@@ -1,9 +1,11 @@
 /**
- * Every number a rule fires on, in one place.
+ * Every number a rule fires on.
  *
- * These are judgement calls, not laws of nature. They are collected here so
- * the reasoning is visible, the tests can address them by name, and nobody has
- * to hunt for a magic constant buried in a rule.
+ * None of these are laws of nature. They were tuned against the nine captured
+ * plans until the healthy one produced no findings at all and each of the
+ * other four produced the one it was captured for. Both of those properties
+ * are asserted in rules.test.ts, so moving a number here tells you which of
+ * the two you just traded away.
  */
 export const THRESHOLDS = {
   estimate: {
@@ -15,7 +17,7 @@ export const THRESHOLDS = {
     critical: 100,
     /**
      * A misestimate propagates upward, so a node is only reported when its own
-     * error is meaningfully worse than its children's - otherwise one bad scan
+     * error is meaningfully worse than its children's. Otherwise one bad scan
      * lights up the entire ancestor chain.
      */
     inheritedFactor: 0.8,
@@ -46,7 +48,7 @@ export const THRESHOLDS = {
   },
   dominantNode: {
     /**
-     * A query this fast has no hotspot worth naming - the whole thing costs
+     * A query this fast has no hotspot worth naming: the whole thing costs
      * less than the round trip that fetched it.
      */
     minTotalMs: 1,

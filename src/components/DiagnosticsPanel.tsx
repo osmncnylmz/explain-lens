@@ -3,7 +3,7 @@ import { RULES, type Finding } from '../analysis/rules'
 import type { ParsedPlan } from '../types/plan'
 import { CheckIcon, ChevronDown, ChevronRight } from './Icons'
 import { SeverityChip } from './primitives'
-import { severityStyle } from './severity'
+import { SEVERITY_STYLE } from './severity'
 
 function FindingCard({
   finding,
@@ -17,7 +17,7 @@ function FindingCard({
   onSelect: (nodeId: string) => void
 }) {
   const node = finding.nodeId === null ? null : plan.byId.get(finding.nodeId)
-  const style = severityStyle(finding.severity)
+  const style = SEVERITY_STYLE[finding.severity]
 
   return (
     <article
@@ -113,7 +113,7 @@ export function DiagnosticsPanel({
           </div>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
             {plan.hasTimings
-              ? 'None of the checks below fired on this plan. That does not make the query fast, only free of the patterns this tool knows how to name - the timing view still shows where the milliseconds went.'
+              ? 'None of the checks below fired on this plan. That does not make the query fast, only free of the patterns this tool knows how to name. The timing view still shows where the milliseconds went.'
               : 'This plan has no ANALYZE data, so only structural checks could run. Re-run with ANALYZE to get timings and the full set of checks.'}
           </p>
         </div>

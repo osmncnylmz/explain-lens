@@ -2,7 +2,7 @@ import type { ComponentType, SVGProps } from 'react'
 import type { Severity } from '../analysis/rules'
 import { AlertIcon, InfoIcon, WarningIcon } from './Icons'
 
-export interface SeverityStyle {
+interface SeverityStyle {
   label: string
   text: string
   soft: string
@@ -11,10 +11,10 @@ export interface SeverityStyle {
 }
 
 /**
- * Severity is carried by an icon *and* a word as well as by colour, so the
+ * Every severity carries an icon and a word as well as a colour, so the
  * ranking survives any colour-vision deficiency.
  */
-const SEVERITY_STYLES: Record<Severity, SeverityStyle> = {
+export const SEVERITY_STYLE: Record<Severity, SeverityStyle> = {
   critical: {
     label: 'Critical',
     text: 'text-critical',
@@ -36,8 +36,4 @@ const SEVERITY_STYLES: Record<Severity, SeverityStyle> = {
     line: 'border-info-line',
     Icon: InfoIcon,
   },
-}
-
-export function severityStyle(severity: Severity): SeverityStyle {
-  return SEVERITY_STYLES[severity]
 }

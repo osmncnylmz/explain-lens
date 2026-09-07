@@ -7,20 +7,16 @@ import nestedLoopSample from '../../samples/plans/nested-loop-blowup.json'
 import { node, planOf } from '../../test/factory'
 import type { ParsedPlan } from '../../types/plan'
 import { parsePlanText } from '../parse'
-import {
-  analyzePlan,
-  badEstimateRule,
-  diskSpillRule,
-  dominantNodeRule,
-  findingsByNode,
-  heapFetchesRule,
-  lossyBitmapRule,
-  nestedLoopRule,
-  parallelWorkersRule,
-  planningTimeRule,
-  RULES,
-  seqScanFilterRule,
-} from './index'
+import { badEstimateRule } from './badEstimate'
+import { diskSpillRule } from './diskSpill'
+import { dominantNodeRule } from './dominantNode'
+import { heapFetchesRule } from './heapFetches'
+import { analyzePlan, findingsByNode, RULES } from './index'
+import { lossyBitmapRule } from './lossyBitmap'
+import { nestedLoopRule } from './nestedLoop'
+import { parallelWorkersRule } from './parallelWorkers'
+import { planningTimeRule } from './planningTime'
+import { seqScanFilterRule } from './seqScanFilter'
 import type { Rule } from './types'
 
 function load(payload: unknown): ParsedPlan {
@@ -33,8 +29,6 @@ function fires(rule: Rule, plan: ParsedPlan): boolean {
   return rule.evaluate(plan).length > 0
 }
 
-/* -------------------------------------------------------------------------- */
-
 describe('bad-row-estimate', () => {
   it('fires when the actual row count dwarfs the estimate', () => {
     const plan = planOf(node('Seq Scan', { 'Plan Rows': 62, 'Actual Rows': 7311 }))
@@ -46,7 +40,7 @@ describe('bad-row-estimate', () => {
     expect(finding!.observation).toMatch(/7,311/)
   })
 
-  it('fires in the other direction too', () => {
+  it('over-estimates count too', () => {
     const plan = planOf(node('Seq Scan', { 'Plan Rows': 50_000, 'Actual Rows': 400 }))
     const [finding] = badEstimateRule.evaluate(plan)
     expect(finding!.title).toMatch(/too high/)
@@ -58,13 +52,13 @@ describe('bad-row-estimate', () => {
     expect(badEstimateRule.evaluate(plan)[0]!.severity).toBe('warning')
   })
 
-  it('stays quiet for an estimate that is merely imperfect', () => {
+  it('1.5x off is not a misestimate', () => {
     expect(fires(badEstimateRule, planOf(node('Seq Scan', { 'Plan Rows': 1000, 'Actual Rows': 1500 })))).toBe(
       false,
     )
   })
 
-  it('stays quiet when both sides are tiny', () => {
+  it('ignores 50 rows against an estimate of 1', () => {
     // 50x wrong, but 50 rows either way costs nothing.
     expect(fires(badEstimateRule, planOf(node('Seq Scan', { 'Plan Rows': 1, 'Actual Rows': 50 })))).toBe(
       false,
@@ -138,8 +132,6 @@ describe('bad-row-estimate', () => {
   })
 })
 
-/* -------------------------------------------------------------------------- */
-
 describe('seq-scan-filter', () => {
   const scanning = (fields: Record<string, unknown>) =>
     planOf(node('Seq Scan', { 'Relation Name': 'orders', ...fields }))
@@ -157,13 +149,13 @@ describe('seq-scan-filter', () => {
     expect(finding!.suggestion).toMatch(/CREATE INDEX/)
   })
 
-  it('stays quiet when the filter keeps a useful fraction', () => {
+  it('keeping five rows in six is not a discard problem', () => {
     expect(
       fires(seqScanFilterRule, scanning({ 'Actual Rows': 100_000, 'Rows Removed by Filter': 20_000 })),
     ).toBe(false)
   })
 
-  it('stays quiet on a small table even at 99% discarded', () => {
+  it('a thousand-row table at 99% discarded is still free', () => {
     expect(
       fires(seqScanFilterRule, scanning({ 'Actual Rows': 10, 'Rows Removed by Filter': 990 })),
     ).toBe(false)
@@ -176,8 +168,6 @@ describe('seq-scan-filter', () => {
     expect(fires(seqScanFilterRule, plan)).toBe(false)
   })
 })
-
-/* -------------------------------------------------------------------------- */
 
 describe('disk-spill', () => {
   it('fires on an external merge sort and reports the space used', () => {
@@ -196,7 +186,7 @@ describe('disk-spill', () => {
     expect(finding!.suggestion).toMatch(/work_mem/)
   })
 
-  it('fires when a hash join is split into batches', () => {
+  it('a multi-batch hash join is a spill', () => {
     const plan = planOf(
       node('Hash', { 'Hash Batches': 8, 'Original Hash Batches': 1, 'Peak Memory Usage': 4096 }),
     )
@@ -205,24 +195,22 @@ describe('disk-spill', () => {
     expect(finding!.observation).toMatch(/1 planned/)
   })
 
-  it('fires when a hash aggregate spills', () => {
+  it('hash aggregates spill too', () => {
     const plan = planOf(node('Aggregate', { Strategy: 'Hashed', 'Disk Usage': 20_480 }))
     expect(diskSpillRule.evaluate(plan)[0]!.observation).toMatch(/20.0 MB/)
   })
 
-  it('stays quiet for an in-memory sort', () => {
+  it('quicksort in memory is not a spill', () => {
     const plan = planOf(
       node('Sort', { 'Sort Method': 'quicksort', 'Sort Space Used': 512, 'Sort Space Type': 'Memory' }),
     )
     expect(fires(diskSpillRule, plan)).toBe(false)
   })
 
-  it('stays quiet for a single-batch hash', () => {
+  it('one batch means it fitted', () => {
     expect(fires(diskSpillRule, planOf(node('Hash', { 'Hash Batches': 1 })))).toBe(false)
   })
 })
-
-/* -------------------------------------------------------------------------- */
 
 describe('nested-loop-blowup', () => {
   const withInner = (inner: ReturnType<typeof node>) =>
@@ -268,7 +256,7 @@ describe('nested-loop-blowup', () => {
     expect(fires(nestedLoopRule, plan)).toBe(true)
   })
 
-  it('stays quiet when the inner side is an index scan', () => {
+  it('an indexed inner side is the whole point of a nested loop', () => {
     const plan = withInner(
       node('Index Scan', {
         'Parent Relationship': 'Inner',
@@ -280,7 +268,7 @@ describe('nested-loop-blowup', () => {
     expect(fires(nestedLoopRule, plan)).toBe(false)
   })
 
-  it('stays quiet when a Memoize caches the inner side', () => {
+  it('Memoize makes the repetition safe', () => {
     const plan = withInner(
       node('Memoize', { 'Parent Relationship': 'Inner', 'Actual Loops': 5000, 'Actual Rows': 240 }, [
         node('Seq Scan', { 'Parent Relationship': 'Outer', 'Actual Rows': 240 }),
@@ -289,15 +277,13 @@ describe('nested-loop-blowup', () => {
     expect(fires(nestedLoopRule, plan)).toBe(false)
   })
 
-  it('stays quiet below the loop threshold', () => {
+  it('100 loops is just a join', () => {
     const plan = withInner(
       node('Seq Scan', { 'Parent Relationship': 'Inner', 'Actual Rows': 240, 'Actual Loops': 100 }),
     )
     expect(fires(nestedLoopRule, plan)).toBe(false)
   })
 })
-
-/* -------------------------------------------------------------------------- */
 
 describe('index-only-heap-fetches', () => {
   it('fires when almost every row still needs a heap visit', () => {
@@ -323,18 +309,16 @@ describe('index-only-heap-fetches', () => {
     expect(fires(heapFetchesRule, plan)).toBe(false)
   })
 
-  it('stays quiet for a handful of fetches', () => {
+  it('40 heap fetches is nothing', () => {
     const plan = planOf(node('Index Only Scan', { 'Actual Rows': 50_000, 'Heap Fetches': 40 }))
     expect(fires(heapFetchesRule, plan)).toBe(false)
   })
 
-  it('stays quiet when only a small share needs the heap', () => {
+  it('0.4% of rows hitting the heap is healthy', () => {
     const plan = planOf(node('Index Only Scan', { 'Actual Rows': 500_000, 'Heap Fetches': 2000 }))
     expect(fires(heapFetchesRule, plan)).toBe(false)
   })
 })
-
-/* -------------------------------------------------------------------------- */
 
 describe('dominant-node', () => {
   it('names the node that owns the query', () => {
@@ -364,7 +348,7 @@ describe('dominant-node', () => {
     expect(fires(dominantNodeRule, plan)).toBe(false)
   })
 
-  it('stays quiet on a query that finishes in well under a millisecond', () => {
+  it('nothing to say about a 0.2 ms query', () => {
     const plan = planOf(
       node('Limit', { 'Actual Total Time': 0.17 }, [
         node('Seq Scan', { 'Parent Relationship': 'Outer', 'Actual Total Time': 0.02 }),
@@ -374,8 +358,6 @@ describe('dominant-node', () => {
     expect(fires(dominantNodeRule, plan)).toBe(false)
   })
 })
-
-/* -------------------------------------------------------------------------- */
 
 describe('lossy-bitmap-scan', () => {
   it('fires when the bitmap lost per-row precision', () => {
@@ -393,7 +375,7 @@ describe('lossy-bitmap-scan', () => {
     expect(finding!.suggestion).toMatch(/work_mem/)
   })
 
-  it('stays quiet for an exact bitmap', () => {
+  it('an exact bitmap has lost nothing', () => {
     const plan = planOf(
       node('Bitmap Heap Scan', {
         'Lossy Heap Blocks': 0,
@@ -404,8 +386,6 @@ describe('lossy-bitmap-scan', () => {
     expect(fires(lossyBitmapRule, plan)).toBe(false)
   })
 })
-
-/* -------------------------------------------------------------------------- */
 
 describe('workers-not-launched', () => {
   it('fires when the server could not start the planned workers', () => {
@@ -427,8 +407,6 @@ describe('workers-not-launched', () => {
   })
 })
 
-/* -------------------------------------------------------------------------- */
-
 describe('planning-dominates', () => {
   it('fires when planning outweighs execution', () => {
     const plan = planOf(node('Index Scan', { 'Actual Total Time': 0.4 }), {
@@ -441,7 +419,7 @@ describe('planning-dominates', () => {
     expect(finding!.suggestion).toMatch(/prepared statement/)
   })
 
-  it('stays quiet when execution dominates', () => {
+  it('no finding when execution dominates', () => {
     const plan = planOf(node('Seq Scan', { 'Actual Total Time': 400 }), {
       'Planning Time': 1.2,
       'Execution Time': 402,
@@ -449,7 +427,7 @@ describe('planning-dominates', () => {
     expect(fires(planningTimeRule, plan)).toBe(false)
   })
 
-  it('stays quiet when planning is fast in absolute terms', () => {
+  it('0.9 ms of planning is not a bottleneck, whatever the ratio', () => {
     const plan = planOf(node('Result', { 'Actual Total Time': 0.01 }), {
       'Planning Time': 0.9,
       'Execution Time': 0.02,
@@ -457,8 +435,6 @@ describe('planning-dominates', () => {
     expect(fires(planningTimeRule, plan)).toBe(false)
   })
 })
-
-/* -------------------------------------------------------------------------- */
 
 describe('the engine as a whole', () => {
   it('ranks findings by severity and then by weight', () => {

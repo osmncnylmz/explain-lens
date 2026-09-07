@@ -1,3 +1,4 @@
+import type { PlanNode } from '../../types/plan'
 import { formatKb, formatRows } from '../format'
 import { THRESHOLDS } from './thresholds'
 import { nodeRule, type Rule } from './types'
@@ -10,17 +11,7 @@ interface Spill {
   suggestion: string
 }
 
-function detectSpill(node: {
-  raw: Record<string, unknown>
-  nodeType: string
-  sortMethod: string | null
-  sortSpaceType: string | null
-  sortSpaceUsedKb: number | null
-  hashBatches: number | null
-  originalHashBatches: number | null
-  diskUsageKb: number | null
-  actualRowsTotal: number | null
-}): Spill | null {
+function detectSpill(node: PlanNode): Spill | null {
   const type = node.raw['Node Type']
 
   if (
@@ -62,8 +53,8 @@ function detectSpill(node: {
           : '') +
         '. Each extra batch means both inputs are written to and read back from disk.',
       suggestion:
-        'Raise work_mem so the build side fits in one batch, or shrink the build side - ' +
-        'filter earlier, or select fewer columns so each row is narrower.',
+        'Raise work_mem so the build side fits in one batch, or shrink the build side by ' +
+        'filtering earlier and selecting fewer columns so each row is narrower.',
     }
   }
 
@@ -106,5 +97,3 @@ export const diskSpillRule: Rule = nodeRule({
     }
   },
 })
-
-export { detectSpill }

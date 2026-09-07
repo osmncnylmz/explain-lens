@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import type { Severity } from '../analysis/rules'
-import { severityStyle } from './severity'
+import { SEVERITY_STYLE } from './severity'
 
 export function SeverityChip({ severity }: { severity: Severity }) {
-  const style = severityStyle(severity)
+  const style = SEVERITY_STYLE[severity]
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-[2px] text-2xs font-semibold tracking-wide uppercase ${style.text} ${style.soft} ${style.line}`}
@@ -13,10 +13,6 @@ export function SeverityChip({ severity }: { severity: Severity }) {
     </span>
   )
 }
-
-/* -------------------------------------------------------------------------- */
-/* small building blocks                                                       */
-/* -------------------------------------------------------------------------- */
 
 export function Chip({
   children,

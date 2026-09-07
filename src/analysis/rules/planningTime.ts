@@ -33,9 +33,9 @@ export const planningTimeRule: Rule = {
           'For a statement this cheap to run, planning is the cost. At high call rates the ' +
           'planner becomes a CPU bottleneck on its own.',
         suggestion:
-          'Use a prepared statement so the plan can be reused. If planning is slow because the ' +
-          'query touches many partitions or joins many tables, look at partition pruning and ' +
-          'at join_collapse_limit / from_collapse_limit.',
+          'A prepared statement, so the plan is paid for once instead of on every call. Where ' +
+          'the cost is breadth rather than repetition, many partitions or a dozen-table join, ' +
+          'the levers are partition pruning and join_collapse_limit / from_collapse_limit.',
         weight: planning / execution,
       },
     ]

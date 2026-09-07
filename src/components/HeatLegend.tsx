@@ -16,7 +16,7 @@ export function HeatLegend({ mode }: { mode: ThemeMode }) {
         style={{ backgroundImage: `linear-gradient(to right, ${stops.join(', ')})` }}
       />
       <span className="text-2xs whitespace-nowrap text-ink-subtle tnum">
-        0 - {formatPercent(HEAT_SATURATION_SHARE)}+
+        0 to {formatPercent(HEAT_SATURATION_SHARE)}+
       </span>
     </div>
   )

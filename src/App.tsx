@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { parsePlanText, type PlanParseError } from './analysis/parse'
-import { analyzePlan, findingsByNode as groupFindings } from './analysis/rules'
+import { analyzePlan, findingsByNode } from './analysis/rules'
 import { AppHeader } from './components/AppHeader'
 import { DiagnosticsPanel } from './components/DiagnosticsPanel'
 import { HeatLegend } from './components/HeatLegend'
@@ -71,7 +71,7 @@ export default function App() {
     () => (loaded === null ? [] : analyzePlan(loaded.plan)),
     [loaded],
   )
-  const byNode = useMemo(() => groupFindings(findings), [findings])
+  const byNode = useMemo(() => findingsByNode(findings), [findings])
 
   const load = useCallback((text: string, sample: SamplePlan | null) => {
     setBusy(true)
@@ -309,7 +309,7 @@ export default function App() {
                 ) : (
                   <div className="flex flex-1 items-center justify-center p-8 text-center">
                     <p className="max-w-[16rem] text-sm text-ink-muted">
-                      Select a node in the tree - by clicking it, or with the arrow keys - to see
+                      Select a node in the tree, by clicking or with the arrow keys, to see
                       every field the plan reported for it.
                     </p>
                   </div>

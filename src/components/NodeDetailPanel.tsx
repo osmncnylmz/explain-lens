@@ -122,8 +122,8 @@ function TimeBreakdown({ node, plan }: { node: PlanNode; plan: ParsedPlan }) {
       </div>
       {node.exclusiveClamped && (
         <p className="mt-1.5 font-sans text-2xs leading-snug text-warning">
-          The children add up to more than the parent. Under a Gather that is normal - each
-          worker&apos;s time is counted separately - so the self time is clamped to zero.
+          The children add up to more than the parent. Under a Gather that is normal, since each
+          worker&apos;s time is counted separately, so the self time is clamped to zero.
         </p>
       )}
       {!plan.hasTimings && (

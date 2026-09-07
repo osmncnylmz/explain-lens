@@ -92,7 +92,7 @@ export function SummaryBar({
       <Stat
         label="Slowest node (self)"
         value={slowest ? formatDuration(slowest.exclusiveMs) : '-'}
-        detail={slowest ? slowest.label + ' - ' + formatPercent(slowest.exclusiveShare) : undefined}
+        detail={slowest ? slowest.label + ', ' + formatPercent(slowest.exclusiveShare) : undefined}
         {...(slowest ? { onClick: () => { onSelectNode(slowest.id) } } : {})}
       />
       <Stat

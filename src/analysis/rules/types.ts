@@ -17,11 +17,9 @@ export interface Finding {
   severity: Severity
   /** The node the finding is attached to, or `null` for plan-wide findings. */
   nodeId: string | null
-  /** What the plan actually says. Facts only. */
+  /** What the plan actually says. Facts only, no advice. */
   observation: string
-  /** Why that matters for query performance. */
   impact: string
-  /** What to try next. */
   suggestion: string
   /**
    * Ranking key inside a severity band, higher first. Rules use the share of
@@ -32,9 +30,8 @@ export interface Finding {
 
 export interface Rule {
   id: string
-  /** Human name, shown in the rules reference. */
   name: string
-  /** One sentence describing what the rule looks for. */
+  /** Shown in the rules panel, so it has to read as a sentence to a stranger. */
   description: string
   evaluate: (plan: ParsedPlan) => Finding[]
 }

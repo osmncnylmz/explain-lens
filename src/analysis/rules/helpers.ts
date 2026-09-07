@@ -124,7 +124,7 @@ export function hasExpressionPredicate(text: string): boolean {
   return false
 }
 
-/** Counts distinct columns compared for equality - correlation candidates. */
+/** Columns compared against a literal: the candidates for CREATE STATISTICS. */
 export function equalityColumns(text: string): string[] {
   const columns = new Set<string>()
   for (const match of text.matchAll(/\(?\b([a-z_][a-z0-9_]*)\s*=\s*'/gi)) columns.add(match[1]!)
@@ -145,10 +145,10 @@ export function ancestors(node: PlanNode, plan: ParsedPlan): PlanNode[] {
 /**
  * True when an ancestor stops pulling rows before the input is exhausted.
  *
- * Under a LIMIT - or a semi/anti join, which stops at the first match - a node
- * legitimately produces fewer rows than the planner estimated for the whole
- * scan. Reporting that as a bad estimate is the classic false positive, since
- * the estimate was for the complete result and the node was simply cut short.
+ * Under a LIMIT, or under a semi or anti join that stops at the first match,
+ * a node legitimately produces fewer rows than the planner estimated for the
+ * whole scan. Reporting that as a bad estimate is the classic false positive:
+ * the estimate was for the complete result, and the node was cut short.
  */
 export function stopsEarly(node: PlanNode, plan: ParsedPlan): boolean {
   return ancestors(node, plan).some((ancestor) => {

@@ -1,3 +1,4 @@
+import type { PlanNode } from '../../types/plan'
 import { formatRatio, formatRows } from '../format'
 import { equalityColumns, hasExpressionPredicate, predicatesOf, stopsEarly } from './helpers'
 import { THRESHOLDS } from './thresholds'
@@ -10,10 +11,7 @@ const T = THRESHOLDS.estimate
  * ancestors would all report the same problem. A node only counts as the
  * origin of a misestimate when no child is already about as wrong.
  */
-function isEstimateOrigin(node: {
-  estimateError: number | null
-  children: { estimateError: number | null }[]
-}): boolean {
+function isEstimateOrigin(node: PlanNode): boolean {
   const error = node.estimateError
   if (error === null) return false
   return node.children.every(
@@ -87,12 +85,10 @@ export const badEstimateRule: Rule = nodeRule({
         ? 'Everything above this node was costed for a fraction of the real data. That is how ' +
           'plans end up with a nested loop where a hash join belonged, or a sort that was ' +
           'sized for memory and then spilled.'
-        : 'Overestimating pushes the planner towards heavyweight strategies - a hash join and ' +
-          'a full scan where an index lookup would have been enough.',
+        : 'Overestimating pushes the planner towards heavyweight strategies: a hash join and ' +
+          'a full scan where an index lookup would have done.',
       suggestion: suggestFor(predicate?.text ?? ''),
       weight: Math.log10(error) + node.exclusiveShare,
     }
   },
 })
-
-export { isEstimateOrigin }

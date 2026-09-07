@@ -60,7 +60,7 @@ export function PlanInput({
       onFileError(
         'That file is ' +
           Math.round(file.size / 1024 / 1024) +
-          ' MB. Plans this large are almost always the wrong file - the limit here is 12 MB.',
+          ' MB. Plans this large are almost always the wrong file. The limit here is 12 MB.',
       )
       return
     }
@@ -90,8 +90,8 @@ export function PlanInput({
         <p className="mt-3 text-md leading-relaxed text-ink-muted">
           Paste <code className="font-mono text-sm text-ink">EXPLAIN (ANALYZE, BUFFERS,</code>{' '}
           <code className="font-mono text-sm text-ink">FORMAT JSON)</code> output and get the tree,
-          the time each node really spent, and a list of the things worth fixing. Everything runs in
-          this tab - no upload, no account, works offline.
+          the time each node really spent, and a list of the things worth fixing. Nothing leaves
+          this tab, and it works offline.
         </p>
       </div>
 
@@ -230,7 +230,7 @@ export function PlanInput({
             <h2 className="text-sm font-semibold text-ink">Capturing a plan</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
               Run this in psql or any client. <code className="font-mono">ANALYZE</code> actually
-              executes the statement, so be careful with writes - wrap them in a transaction you
+              executes the statement, so be careful with writes: wrap them in a transaction you
               roll back.
             </p>
             <div className="mt-3">
@@ -250,7 +250,7 @@ export function PlanInput({
                 header and trailing <code className="font-mono">+</code> markers still attached.
               </li>
               <li>
-                A plan without <code className="font-mono">ANALYZE</code> - you get the tree and the
+                A plan without <code className="font-mono">ANALYZE</code>. You get the tree and the
                 estimates, but no timings.
               </li>
               <li>

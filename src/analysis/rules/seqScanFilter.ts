@@ -9,8 +9,8 @@ export const seqScanFilterRule: Rule = nodeRule({
   id: 'seq-scan-filter',
   name: 'Sequential scan discarding most rows',
   description:
-    'A sequential scan reads the whole table and its filter throws almost everything away - ' +
-    'work an index could have skipped entirely.',
+    'A sequential scan reads the whole table and its filter throws almost everything away. ' +
+    'An index would have skipped that work.',
   check: (node, plan) => {
     if (!plan.hasTimings || node.neverExecuted) return null
     if (node.raw['Node Type'] !== 'Seq Scan') return null
@@ -46,11 +46,12 @@ export const seqScanFilterRule: Rule = nodeRule({
         'Every discarded row still costs a heap page visit and a predicate evaluation. On a ' +
         'table that keeps growing this scan gets linearly slower while the useful output stays ' +
         'the same size.',
-      suggestion:
-        'Add an index that matches the filter so the rows are never read' +
-        (filter ? ' - CREATE INDEX ... ON ' + relation + ' (<columns from the filter>)' : '') +
-        '. If the predicate is not selective enough for an index to help, a partial index on ' +
-        'exactly this condition often is.',
+      suggestion: filter
+        ? 'CREATE INDEX ... ON ' +
+          relation +
+          ' (<columns from the filter>), or a partial index on exactly this condition where ' +
+          'the columns on their own are not selective enough.'
+        : 'Index whatever the filter tests, so the discarded rows are never read.',
       weight: fraction + node.exclusiveShare,
     }
   },

@@ -40,8 +40,8 @@ export const parallelWorkersRule: Rule = nodeRule({
       impact:
         'The cost estimate assumed the work would be split across all planned workers. With ' +
         'fewer processes the same work is done by the leader, so the node takes proportionally ' +
-        'longer than the plan predicted - and the shortfall depends on what else the server ' +
-        'was doing, which makes the timing unreproducible.',
+        'longer than the plan predicted, by an amount that depends on what else the server ' +
+        'was busy with. The timing is not reproducible.',
       suggestion:
         'Check max_parallel_workers and max_parallel_workers_per_gather against the concurrency ' +
         'this query runs at. A server-wide worker pool that is exhausted at peak is the usual ' +

@@ -2,11 +2,10 @@ import type { ParsedPlan, RawExplainResult, RawPlanNode } from '../types/plan'
 import { buildPlan, PlanStructureError } from './model'
 
 export interface PlanParseError {
-  /** What is wrong, stated concretely. */
   message: string
-  /** What to do about it. */
+  /** What to do about it, when there is something specific to suggest. */
   hint?: string
-  /** Extra context: the offending line, a JSON syntax location, and so on. */
+  /** The offending line, a JSON syntax location, whatever narrows it down. */
   detail?: string
 }
 
@@ -15,10 +14,6 @@ export type ParseResult =
   | { ok: false; error: PlanParseError }
 
 const EXPLAIN_COMMAND = 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) <your query>'
-
-/* -------------------------------------------------------------------------- */
-/* input clean-up                                                              */
-/* -------------------------------------------------------------------------- */
 
 /**
  * Removes the framing that psql's aligned output adds around a JSON plan:
@@ -73,20 +68,15 @@ export function sanitizeInput(input: string): string {
   return stripPsqlFrame(stripCodeFence(input)).trim()
 }
 
-/* -------------------------------------------------------------------------- */
-/* diagnosis of non-JSON input                                                 */
-/* -------------------------------------------------------------------------- */
-
 function looksLikeTextExplain(input: string): boolean {
   return /\(cost=\d/.test(input) || /^\s*->\s{2}/m.test(input)
 }
 
-function looksLikeYamlExplain(input: string): boolean {
-  return /^\s*-?\s*Plan:\s*$/m.test(input) || /^\s*Node Type:\s*"/m.test(input)
-}
-
-function looksLikeXmlExplain(input: string): boolean {
-  return /^\s*<explain\b/i.test(input) || /<Node-Type>/i.test(input)
+/** The other two FORMATs, named so the error can say which one was pasted. */
+function otherExplainFormat(input: string): 'YAML' | 'XML' | null {
+  if (/^\s*-?\s*Plan:\s*$/m.test(input) || /^\s*Node Type:\s*"/m.test(input)) return 'YAML'
+  if (/^\s*<explain\b/i.test(input) || /<Node-Type>/i.test(input)) return 'XML'
+  return null
 }
 
 /** Turns a `JSON.parse` failure into a message that points at the input. */
@@ -110,14 +100,10 @@ function describeJsonError(input: string, error: unknown): PlanParseError {
     hint:
       'Copy the whole result of ' +
       EXPLAIN_COMMAND +
-      ' - including the outer square brackets - and nothing else.',
+      ', outer square brackets included, and nothing else.',
     ...(detail === undefined ? {} : { detail }),
   }
 }
-
-/* -------------------------------------------------------------------------- */
-/* payload normalisation                                                       */
-/* -------------------------------------------------------------------------- */
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -140,11 +126,11 @@ function describeValue(value: unknown): string {
 /**
  * Accepts every shape a PostgreSQL JSON plan reaches a clipboard in:
  *
- * - `[{ "Plan": {...}, "Execution Time": 1.2 }]` - what the server emits;
- * - `{ "Plan": {...} }` - the same, unwrapped by a client library;
- * - `{ "QUERY PLAN": [{ "Plan": {...} }] }` - a driver that kept the column;
- * - `{ "Node Type": "Seq Scan", ... }` - just the plan node, which is what
- *   people paste when they drill into a UI and copy the subtree.
+ * - `[{ "Plan": {...}, "Execution Time": 1.2 }]` is what the server emits
+ * - `{ "Plan": {...} }` is the same, unwrapped by a client library
+ * - `{ "QUERY PLAN": [{ "Plan": {...} }] }` is a driver that kept the column
+ * - `{ "Node Type": "Seq Scan", ... }` is just the plan node, which is what
+ *   people paste when they drill into a UI and copy the subtree
  */
 export function normalizeExplainPayload(
   payload: unknown,
@@ -158,7 +144,7 @@ export function normalizeExplainPayload(
       return {
         ok: false,
         error: {
-          message: 'The JSON is an empty array, so it contains no plan.',
+          message: 'The JSON array is empty.',
           hint: 'Re-run ' + EXPLAIN_COMMAND + ' and copy the full output.',
         },
       }
@@ -203,7 +189,7 @@ export function normalizeExplainPayload(
     return {
       ok: false,
       error: {
-        message: 'The "Plan" value is not a plan node - it has no "Node Type".',
+        message: 'The "Plan" value has no "Node Type" key.',
         hint: 'This usually means the JSON was hand-edited or truncated mid-copy.',
       },
     }
@@ -212,10 +198,6 @@ export function normalizeExplainPayload(
   return { ok: true, result: candidate as RawExplainResult }
 }
 
-/* -------------------------------------------------------------------------- */
-/* entry point                                                                 */
-/* -------------------------------------------------------------------------- */
-
 export function parsePlanText(input: string): ParseResult {
   const cleaned = sanitizeInput(input)
 
@@ -223,7 +205,7 @@ export function parsePlanText(input: string): ParseResult {
     return {
       ok: false,
       error: {
-        message: 'Nothing to parse - the input is empty.',
+        message: 'Nothing to parse: the input is empty.',
         hint: 'Run ' + EXPLAIN_COMMAND + ' and paste the result here.',
       },
     }
@@ -239,20 +221,12 @@ export function parsePlanText(input: string): ParseResult {
         },
       }
     }
-    if (looksLikeYamlExplain(cleaned)) {
+    const otherFormat = otherExplainFormat(cleaned)
+    if (otherFormat !== null) {
       return {
         ok: false,
         error: {
-          message: 'This looks like FORMAT YAML output.',
-          hint: 'Re-run with FORMAT JSON: ' + EXPLAIN_COMMAND + '.',
-        },
-      }
-    }
-    if (looksLikeXmlExplain(cleaned)) {
-      return {
-        ok: false,
-        error: {
-          message: 'This looks like FORMAT XML output.',
+          message: 'This looks like FORMAT ' + otherFormat + ' output.',
           hint: 'Re-run with FORMAT JSON: ' + EXPLAIN_COMMAND + '.',
         },
       }
@@ -260,7 +234,7 @@ export function parsePlanText(input: string): ParseResult {
     return {
       ok: false,
       error: {
-        message: 'The input does not start with "[" or "{", so it is not a JSON plan.',
+        message: 'The input does not start with "[" or "{". Whatever this is, it is not JSON.',
         hint: 'Paste the output of ' + EXPLAIN_COMMAND + '.',
         detail: 'input starts with: ' + JSON.stringify(cleaned.slice(0, 60)),
       },
@@ -300,7 +274,7 @@ export function parsePlanText(input: string): ParseResult {
       ok: false,
       error: {
         message: 'The plan is structurally valid JSON but could not be interpreted.',
-        hint: 'Please open an issue with the plan attached - this is a bug.',
+        hint: 'This is a bug. Please open an issue with the plan attached.',
         detail: error instanceof Error ? error.message : String(error),
       },
     }

@@ -37,9 +37,9 @@ export const lossyBitmapRule: Rule = nodeRule({
         'reads every tuple on those pages and re-evaluates the condition. The index stops ' +
         'saving I/O exactly when the result set is large enough for it to matter.',
       suggestion:
-        'Raise work_mem so the bitmap keeps per-tuple precision. If the condition matches a ' +
-        'large fraction of the table anyway, a sequential scan may genuinely be the cheaper ' +
-        'plan - or the query needs a more selective predicate.',
+        'Before reaching for work_mem, check what fraction of the table the condition matches. ' +
+        'Past a few percent the bitmap has already lost to a sequential scan and the honest ' +
+        'fix is a more selective predicate. Below that, it is just work_mem.',
       weight: node.exclusiveShare,
     }
   },

@@ -10,7 +10,7 @@ export const heapFetchesRule: Rule = nodeRule({
   name: 'Index-only scan that keeps visiting the heap',
   description:
     'An index-only scan that still fetches most rows from the table is not index-only in ' +
-    'practice - the visibility map is stale, or the index does not cover the query.',
+    'practice. Either the visibility map is stale or the index does not cover the query.',
   check: (node, plan) => {
     if (!plan.hasTimings || node.neverExecuted) return null
     if (node.raw['Node Type'] !== 'Index Only Scan') return null
@@ -40,13 +40,13 @@ export const heapFetchesRule: Rule = nodeRule({
       impact:
         'An index-only scan may skip the table only for pages the visibility map marks ' +
         'all-visible. After a burst of writes those bits are cleared and the scan quietly ' +
-        'degrades into an index scan with a random heap access per row - the plan still says ' +
-        '"Index Only Scan", but the I/O is the same as a plain index scan.',
+        'degrades into an index scan with a random heap access per row. The plan still says ' +
+        '"Index Only Scan"; the I/O does not.',
       suggestion:
-        'VACUUM the table so the visibility map is rebuilt, and consider a more aggressive ' +
-        'autovacuum setting for it (autovacuum_vacuum_scale_factor) if it is written to ' +
-        'often. If the table is not the problem, check that the index really covers every ' +
-        'column the query reads - add the missing ones with INCLUDE.',
+        'VACUUM the table and watch the fetch count. It usually collapses, and the lasting ' +
+        'fix on a table written to this often is a lower autovacuum_vacuum_scale_factor for ' +
+        'it. A count that does not move means the index is missing a column the query reads, ' +
+        'which INCLUDE can add without widening the key.',
       weight: ratio + node.exclusiveShare,
     }
   },

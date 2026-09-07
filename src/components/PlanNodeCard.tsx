@@ -10,9 +10,8 @@ import type { Finding } from '../analysis/rules'
 import type { PlanNode } from '../types/plan'
 import { ChevronDown, ChevronRight } from './Icons'
 import { Chip } from './primitives'
-import { severityStyle } from './severity'
+import { SEVERITY_STYLE } from './severity'
 
-/** Short name of what the node reads, when there is one. */
 function targetOf(node: PlanNode): string | null {
   if (node.relationName) return node.relationName + (node.alias && node.alias !== node.relationName ? ' ' + node.alias : '')
   if (node.cteName) return node.cteName
@@ -30,7 +29,7 @@ function FindingMarks({ findings }: { findings: readonly Finding[] }) {
   return (
     <span className="flex shrink-0 items-center gap-0.5" title={title}>
       {findings.slice(0, 3).map((finding) => {
-        const style = severityStyle(finding.severity)
+        const style = SEVERITY_STYLE[finding.severity]
         return (
           <style.Icon key={finding.id} width={13} height={13} className={style.text} strokeWidth={1.7} />
         )
@@ -161,7 +160,7 @@ export function PlanNodeCard({
               {node.sortMethod !== null && (
                 <Chip tone={node.sortSpaceType === 'Disk' ? 'warning' : 'neutral'}>
                   {node.sortMethod}
-                  {node.sortSpaceUsedKb !== null && ' - ' + formatKb(node.sortSpaceUsedKb)}
+                  {node.sortSpaceUsedKb !== null && ', ' + formatKb(node.sortSpaceUsedKb)}
                 </Chip>
               )}
               {node.hashBatches !== null && node.hashBatches > 1 && (

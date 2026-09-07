@@ -27,9 +27,6 @@ export interface RawExplainResult {
   'Execution Time'?: number
   Planning?: Record<string, unknown>
   Triggers?: RawTrigger[]
-  'Query Text'?: string
-  Settings?: Record<string, unknown>
-  JIT?: Record<string, unknown>
   [key: string]: unknown
 }
 
@@ -45,19 +42,6 @@ export interface Buffers {
   localWritten: number
   tempRead: number
   tempWritten: number
-}
-
-export const EMPTY_BUFFERS: Buffers = {
-  sharedHit: 0,
-  sharedRead: 0,
-  sharedDirtied: 0,
-  sharedWritten: 0,
-  localHit: 0,
-  localRead: 0,
-  localDirtied: 0,
-  localWritten: 0,
-  tempRead: 0,
-  tempWritten: 0,
 }
 
 /** A node of the normalised plan tree the whole app works against. */
@@ -78,13 +62,11 @@ export interface PlanNode {
   cteName: string | null
   subplanName: string | null
   parentRelationship: string | null
-  /** `InitPlan` children that build a CTE are accounted differently. */
-  isCteInitPlan: boolean
 
   /** `Actual Loops`; 0 means the node was never executed. */
   loops: number
   neverExecuted: boolean
-  /** `Actual Total Time` — per loop, as PostgreSQL reports it. */
+  /** `Actual Total Time`, which PostgreSQL reports per loop, not per node. */
   actualTotalTimeMs: number | null
   actualStartupTimeMs: number | null
   /** `Actual Total Time` x `Actual Loops`: wall time of this whole subtree. */
@@ -102,19 +84,16 @@ export interface PlanNode {
    */
   initPlanCharges: { nodeId: string; label: string; ms: number }[]
 
-  /** `Plan Rows` — the estimate, per loop. */
+  /** `Plan Rows`: the estimate, also per loop. */
   planRows: number | null
-  /** `Actual Rows` — per loop, as PostgreSQL reports it. */
+  /** `Actual Rows`, per loop again. */
   actualRowsPerLoop: number | null
   /** `Actual Rows` x `Actual Loops`. */
   actualRowsTotal: number | null
   /** `Rows Removed by Filter`, per loop. */
   rowsRemovedByFilter: number | null
   rowsRemovedByIndexRecheck: number | null
-  rowsRemovedByJoinFilter: number | null
-  /** actual / estimated, per loop. `null` when either side is unknown. */
-  estimateRatio: number | null
-  /** `max(ratio, 1/ratio)` — how wrong the estimate was, in either direction. */
+  /** `max(ratio, 1/ratio)`: how wrong the estimate was, ignoring which way. */
   estimateError: number | null
   estimateDirection: 'under' | 'over' | 'exact' | null
 
@@ -128,7 +107,6 @@ export interface PlanNode {
   sortSpaceUsedKb: number | null
   hashBatches: number | null
   originalHashBatches: number | null
-  peakMemoryKb: number | null
   diskUsageKb: number | null
   heapFetches: number | null
   workersPlanned: number | null
@@ -161,9 +139,6 @@ export interface ParsedPlan {
   byId: Map<string, PlanNode>
   summary: PlanSummary
   triggers: Trigger[]
-  queryText: string | null
-  settings: Record<string, string> | null
-  jit: Record<string, unknown> | null
   /** False for a plain `EXPLAIN` with no ANALYZE: no timings, no actual rows. */
   hasTimings: boolean
   hasBuffers: boolean

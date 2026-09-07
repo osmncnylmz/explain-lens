@@ -48,14 +48,4 @@ export function findingsByNode(findings: readonly Finding[]): Map<string, Findin
   return map
 }
 
-export { badEstimateRule } from './badEstimate'
-export { diskSpillRule } from './diskSpill'
-export { dominantNodeRule } from './dominantNode'
-export { heapFetchesRule } from './heapFetches'
-export { lossyBitmapRule } from './lossyBitmap'
-export { nestedLoopRule } from './nestedLoop'
-export { parallelWorkersRule } from './parallelWorkers'
-export { planningTimeRule } from './planningTime'
-export { seqScanFilterRule } from './seqScanFilter'
-export { THRESHOLDS } from './thresholds'
-export { SEVERITY_ORDER, type Finding, type Rule, type Severity } from './types'
+export type { Finding, Rule, Severity } from './types'

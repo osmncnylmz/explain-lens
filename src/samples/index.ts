@@ -49,7 +49,7 @@ limit 50;`,
     blurb: 'lower(status) hides the column from the statistics, and the plan collapses.',
     story:
       'Wrapping a column in a function throws away the statistics for it, so the planner falls ' +
-      'back to a default selectivity guess. It expected 62 rows and got 7,311 - and every ' +
+      'back to a default selectivity guess. It expected 62 rows and got 7,311, so every ' +
       'decision above the scan was made for the wrong data size.',
     setup: [],
     sql: `select c.country, count(*) as orders, sum(o.total_cents) as revenue
@@ -68,7 +68,7 @@ limit 10;`,
     blurb: 'Half a million rows sorted with 64kB of work_mem: external merge.',
     story:
       'The sort is the entire query. With work_mem set to 64kB it cannot hold the input, so it ' +
-      'writes 15.6 MB of temporary files and merges them back - which is why the sort costs ' +
+      'writes 15.6 MB of temporary files and merges them back, which is why the sort costs ' +
       'roughly five times the scan that feeds it.',
     setup: [`set work_mem = '64kB';`],
     sql: `select oi.sku, oi.order_id, oi.price_cents
@@ -103,7 +103,7 @@ where o.placed_at >= timestamptz '2024-11-01 00:00:00+00'
     blurb: 'A materialised CTE, and an index-only scan that fetches from the heap anyway.',
     story:
       'Two things at once. The CTE is an InitPlan whose cost is really paid inside the CTE ' +
-      'Scan far below it - subtract it in the obvious place and the root node goes negative. ' +
+      'Scan far below it. Subtract it in the obvious place and the root node goes negative. ' +
       'And the index-only scan makes 55,391 heap fetches for 49,849 rows, because the table ' +
       'was written to after its last vacuum.',
     setup: ['set enable_seqscan = off;', 'set enable_bitmapscan = off;'],
@@ -122,7 +122,3 @@ order by spend desc;`,
     payload: cteHeapFetches,
   },
 ]
-
-export function findSample(id: string): SamplePlan | undefined {
-  return SAMPLE_PLANS.find((sample) => sample.id === id)
-}

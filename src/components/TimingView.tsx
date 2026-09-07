@@ -3,12 +3,12 @@ import { formatDuration, formatPercent, formatRows } from '../analysis/format'
 import { heatColor, heatFromShare, type ThemeMode } from '../analysis/heat'
 import type { Finding } from '../analysis/rules'
 import type { ParsedPlan } from '../types/plan'
-import { severityStyle } from './severity'
+import { SEVERITY_STYLE } from './severity'
 
 const INITIAL_ROWS = 25
 
 function SeverityMark({ severity, title }: { severity: Finding['severity']; title: string }) {
-  const style = severityStyle(severity)
+  const style = SEVERITY_STYLE[severity]
   return (
     <span className="shrink-0" title={title}>
       <style.Icon width={12} height={12} className={style.text} />

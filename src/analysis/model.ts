@@ -1,5 +1,4 @@
 import {
-  EMPTY_BUFFERS,
   type Buffers,
   type ParsedPlan,
   type PlanNode,
@@ -9,12 +8,8 @@ import {
   type Trigger,
 } from '../types/plan'
 
-/* -------------------------------------------------------------------------- */
-/* raw field access                                                            */
-/* -------------------------------------------------------------------------- */
-
 /**
- * Thrown when the JSON parses but is not shaped like a plan tree - a `Plans`
+ * Thrown when the JSON parses but is not shaped like a plan tree: a `Plans`
  * value that is not an array, or a child that is not a plan node. PostgreSQL
  * never emits either, so it means the paste was truncated or hand-edited, and
  * the user needs to be told that rather than shown a tree with holes in it.
@@ -69,10 +64,6 @@ const BUFFER_KEYS = [
   'Temp Written Blocks',
 ] as const
 
-/* -------------------------------------------------------------------------- */
-/* labels                                                                      */
-/* -------------------------------------------------------------------------- */
-
 /**
  * Reproduces the node name PostgreSQL prints in text-format EXPLAIN, which
  * folds several JSON fields into the name: `Aggregate` with
@@ -104,7 +95,7 @@ export function describeNodeType(raw: RawPlanNode): string {
   return name
 }
 
-/** `Index Scan using orders_pkey on orders o` - the one-line identity of a node. */
+/** The one-line identity of a node: `Index Scan using orders_pkey on orders o`. */
 export function describeNode(raw: RawPlanNode): string {
   const parts = [describeNodeType(raw)]
   const index = str(raw, 'Index Name')
@@ -126,10 +117,6 @@ export function describeNode(raw: RawPlanNode): string {
 
   return parts.join(' ')
 }
-
-/* -------------------------------------------------------------------------- */
-/* InitPlan attribution                                                        */
-/* -------------------------------------------------------------------------- */
 
 /**
  * Every textual field of a node that could reference an InitPlan's output
@@ -161,10 +148,6 @@ function initPlanTokens(subplanName: string): string[] {
   for (const match of subplanName.matchAll(/\$\d+/g)) tokens.push(match[0])
   return tokens
 }
-
-/* -------------------------------------------------------------------------- */
-/* tree construction                                                           */
-/* -------------------------------------------------------------------------- */
 
 function createNode(
   raw: RawPlanNode,
@@ -217,7 +200,6 @@ function createNode(
     cteName: str(raw, 'CTE Name'),
     subplanName,
     parentRelationship,
-    isCteInitPlan: parentRelationship === 'InitPlan' && /^CTE /.test(subplanName ?? ''),
 
     loops,
     neverExecuted,
@@ -234,8 +216,6 @@ function createNode(
     actualRowsTotal,
     rowsRemovedByFilter: num(raw, 'Rows Removed by Filter'),
     rowsRemovedByIndexRecheck: num(raw, 'Rows Removed by Index Recheck'),
-    rowsRemovedByJoinFilter: num(raw, 'Rows Removed by Join Filter'),
-    estimateRatio,
     estimateError,
     estimateDirection,
 
@@ -249,7 +229,6 @@ function createNode(
     sortSpaceUsedKb: num(raw, 'Sort Space Used'),
     hashBatches: num(raw, 'Hash Batches'),
     originalHashBatches: num(raw, 'Original Hash Batches'),
-    peakMemoryKb: num(raw, 'Peak Memory Usage'),
     diskUsageKb: num(raw, 'Disk Usage'),
     heapFetches: num(raw, 'Heap Fetches'),
     workersPlanned: num(raw, 'Workers Planned'),
@@ -306,7 +285,7 @@ function isRawPlanNode(value: unknown): value is RawPlanNode {
   )
 }
 
-/** Names a JSON value the way an error message should refer to it. */
+/** Same job as parse.ts's describeValue, but for a malformed child node. */
 function describeJsonType(value: unknown): string {
   if (value === null) return 'null'
   if (Array.isArray(value)) return 'an array'
@@ -330,16 +309,12 @@ export function flattenPlan(root: PlanNode): PlanNode[] {
   return out
 }
 
-/* -------------------------------------------------------------------------- */
-/* exclusive time                                                              */
-/* -------------------------------------------------------------------------- */
-
 /**
  * Computes self time for every node.
  *
  * Three things make this harder than `total - sum(children)`:
  *
- * 1. `Actual Total Time` is reported **per loop**. A node with
+ * 1. `Actual Total Time` is reported per loop. A node with
  *    `"Actual Total Time": 0.022, "Actual Loops": 1096` burned 24ms, not
  *    0.022ms. Both the node and its children must be scaled before
  *    subtracting, or every inner side of a nested loop looks free.
@@ -347,8 +322,8 @@ export function flattenPlan(root: PlanNode): PlanNode[] {
  * 2. An `InitPlan` child is *listed* under the node that owns the sub-query,
  *    but it is *executed* by whichever node first reads its output parameter,
  *    usually a descendant. Subtracting it where it is listed double-counts,
- *    because that descendant's own total already contains it - which shows up
- *    as a wildly negative parent. So InitPlans are charged to the node that
+ *    because that descendant's own total already contains it. The symptom is
+ *    a wildly negative parent. So InitPlans are charged to the node that
  *    references them. The same holds for a `CTE` InitPlan, whose cost lands
  *    inside the first `CTE Scan`. (`SubPlan` children *are* attached to the
  *    node that evaluates them, so they are subtracted normally.)
@@ -361,7 +336,8 @@ export function flattenPlan(root: PlanNode): PlanNode[] {
 export function computeExclusiveTimes(root: PlanNode): void {
   const nodes = flattenPlan(root)
 
-  // Pass 1: subtract every child except InitPlans.
+  // Ordinary children only. An InitPlan is subtracted below instead, from
+  // whichever node actually read it.
   for (const node of nodes) {
     let childTime = 0
     for (const child of node.children) {
@@ -371,7 +347,7 @@ export function computeExclusiveTimes(root: PlanNode): void {
     node.exclusiveMs = node.inclusiveMs - childTime
   }
 
-  // Pass 2: charge each InitPlan to the node that actually ran it.
+  // The node an InitPlan is listed under is usually not the node that ran it.
   for (const node of nodes) {
     for (const child of node.children) {
       if (child.parentRelationship !== 'InitPlan' || child.inclusiveMs === 0) continue
@@ -385,7 +361,8 @@ export function computeExclusiveTimes(root: PlanNode): void {
     }
   }
 
-  // Pass 3: clamp, keeping a flag for anything beyond floating-point noise.
+  // Past -0.0005 the inversion is real rather than float noise, and the node
+  // panel explains it instead of showing a bare zero.
   for (const node of nodes) {
     if (node.exclusiveMs < 0) {
       node.exclusiveClamped = node.exclusiveMs < -0.0005
@@ -402,8 +379,8 @@ export function computeExclusiveTimes(root: PlanNode): void {
  * InitPlan is matched by the parameter token that appears in the consumer's
  * expressions.
  *
- * Several nodes can reference the same output - a CTE read twice has two
- * `CTE Scan`s - but the sub-query is evaluated exactly *once*, by whichever
+ * Several nodes can reference the same output (a CTE read twice has two
+ * `CTE Scan`s) but the sub-query is evaluated exactly *once*, by whichever
  * of them the executor pulled first. That node's own `Actual Total Time`
  * therefore contains the whole build, and the others only replay the
  * materialised result. So a candidate is only a plausible consumer when its
@@ -412,7 +389,7 @@ export function computeExclusiveTimes(root: PlanNode): void {
  * that can afford the charge are preferred, and the deepest of those wins,
  * because in a demand-driven executor the deepest consumer is pulled first.
  *
- * When nothing can afford it - a plan without ANALYZE has no timings at all -
+ * When nothing can afford it (a plan without ANALYZE has no timings at all)
  * the deepest match is still returned, and the caller's clamp keeps the
  * arithmetic from going negative.
  */
@@ -448,10 +425,6 @@ function findInitPlanConsumer(owner: PlanNode, initPlan: PlanNode): PlanNode | n
   return best
 }
 
-/* -------------------------------------------------------------------------- */
-/* public entry point                                                          */
-/* -------------------------------------------------------------------------- */
-
 function readTriggers(result: RawExplainResult): Trigger[] {
   if (!Array.isArray(result.Triggers)) return []
   return result.Triggers.flatMap((trigger) => {
@@ -466,14 +439,6 @@ function readTriggers(result: RawExplainResult): Trigger[] {
       },
     ]
   })
-}
-
-function readSettings(result: RawExplainResult): Record<string, string> | null {
-  const settings = result.Settings
-  if (!settings || typeof settings !== 'object') return null
-  const out: Record<string, string> = {}
-  for (const [key, value] of Object.entries(settings)) out[key] = String(value)
-  return Object.keys(out).length > 0 ? out : null
 }
 
 export function buildPlan(result: RawExplainResult): ParsedPlan {
@@ -528,12 +493,7 @@ export function buildPlan(result: RawExplainResult): ParsedPlan {
     byId,
     summary,
     triggers,
-    queryText: str(result, 'Query Text'),
-    settings: readSettings(result),
-    jit: result.JIT ?? null,
     hasTimings,
     hasBuffers: nodes.some((node) => BUFFER_KEYS.some((key) => node.raw[key] !== undefined)),
   }
 }
-
-export { EMPTY_BUFFERS }

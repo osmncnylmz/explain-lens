@@ -26,7 +26,7 @@ export function node(
   return result
 }
 
-export function explain(
+function explain(
   plan: RawPlanNode,
   extra: Partial<Omit<RawExplainResult, 'Plan'>> = {},
 ): RawExplainResult {

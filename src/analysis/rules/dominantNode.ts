@@ -8,16 +8,20 @@ const T = THRESHOLDS.dominantNode
 /** Where to look first, once you know which node owns the time. */
 function whereToLook(node: PlanNode): string {
   const type = node.raw['Node Type']
-  if (type === 'Seq Scan') return 'The time is raw table reading - an index or a narrower scan is the lever.'
+  if (type === 'Seq Scan') return 'An index on the filter columns, or a narrower scan.'
   if (type === 'Sort' || type === 'Incremental Sort')
-    return 'Either sort fewer rows, sort them in memory, or get the order from an index for free.'
-  if (type === 'Hash') return 'The cost is building the hash table: shrink the build side.'
+    return (
+      'Three ways out of a sort, and they are not equally good. Sorting fewer rows is the ' +
+      'real fix. Sorting them in memory is the one you can try in a session. An index that ' +
+      'already provides the order deletes the node entirely.'
+    )
+  if (type === 'Hash') return 'Shrink the build side.'
   if (type === 'Hash Join' || type === 'Merge Join' || type === 'Nested Loop')
-    return 'The join itself is the cost - check the join strategy and the row estimates feeding it.'
-  if (/Aggregate/.test(type)) return 'Aggregation dominates: reduce the number of groups or the rows entering it.'
+    return 'Look at the join strategy, then at the row estimates that talked the planner into it.'
+  if (/Aggregate/.test(type)) return 'Fewer groups, or fewer rows arriving to be grouped.'
   if (type === 'Index Scan' || type === 'Index Only Scan' || type === 'Bitmap Heap Scan')
-    return 'The index is being used but it is still expensive - check how many rows it has to visit.'
-  return 'Start here; everything else in this plan is rounding error by comparison.'
+    return 'The index is doing its job. The question is how many rows it still has to visit.'
+  return 'Start here. Everything else in this plan is rounding error by comparison.'
 }
 
 export const dominantNodeRule: Rule = {

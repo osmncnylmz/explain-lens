@@ -1,4 +1,8 @@
-/** Presentation helpers. Every number the UI shows goes through here. */
+/*
+ * Nulls and non-finite values become '-' in here rather than at the call site,
+ * which is why nothing upstream guards before formatting. Precision narrows as
+ * magnitude grows: two decimals matter at 0.04 ms and are noise at 40 s.
+ */
 
 const PAGE_BYTES = 8192
 
@@ -6,7 +10,6 @@ export function formatDuration(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms)) return '-'
   if (ms === 0) return '0 ms'
   if (ms < 0.01) return '<0.01 ms'
-  if (ms < 1) return ms.toFixed(2) + ' ms'
   if (ms < 100) return ms.toFixed(2) + ' ms'
   if (ms < 1000) return ms.toFixed(1) + ' ms'
   if (ms < 60_000) return (ms / 1000).toFixed(2) + ' s'
@@ -73,7 +76,7 @@ export function formatKb(kb: number | null): string {
   return kb === null ? '-' : formatBytes(kb * 1024)
 }
 
-/** `187 blocks (1.5 MB)` - block counts mean little without the size. */
+/** `187 blocks (1.5 MB)`. A block count means nothing until you know the page size. */
 export function formatBlocks(blocks: number | null): string {
   if (blocks === null || !Number.isFinite(blocks)) return '-'
   if (blocks === 0) return '0'

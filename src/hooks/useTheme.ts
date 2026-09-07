@@ -32,7 +32,7 @@ export interface ThemeState {
 /**
  * Follows `prefers-color-scheme` until the user picks a side, then remembers
  * that choice. `index.html` applies the same logic inline before first paint,
- * so this hook never causes a flash - it only keeps the attribute in sync.
+ * so this hook never causes a flash; it only keeps the attribute in sync.
  */
 export function useTheme(): ThemeState {
   const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference)
