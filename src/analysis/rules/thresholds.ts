@@ -1,8 +1,8 @@
 /**
  * Every number a rule fires on.
  *
- * None of these are laws of nature. They were tuned against the nine captured
- * plans until the healthy one produced no findings at all and each of the
+ * None of these are laws of nature. They were tuned against the five bundled
+ * sample plans until the healthy one produced no findings at all and each of the
  * other four produced the one it was captured for. Both of those properties
  * are asserted in rules.test.ts, so moving a number here tells you which of
  * the two you just traded away.

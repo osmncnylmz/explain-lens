@@ -315,8 +315,8 @@ export function flattenPlan(root: PlanNode): PlanNode[] {
  * Three things make this harder than `total - sum(children)`:
  *
  * 1. `Actual Total Time` is reported per loop. A node with
- *    `"Actual Total Time": 0.022, "Actual Loops": 1096` burned 24ms, not
- *    0.022ms. Both the node and its children must be scaled before
+ *    `"Actual Total Time": 0.031, "Actual Loops": 1096` burned 34 ms, not
+ *    0.031 ms. Both the node and its children must be scaled before
  *    subtracting, or every inner side of a nested loop looks free.
  *
  * 2. An `InitPlan` child is *listed* under the node that owns the sub-query,

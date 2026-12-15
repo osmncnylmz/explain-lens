@@ -21,15 +21,15 @@ function whereToLook(node: PlanNode): string {
   if (/Aggregate/.test(type)) return 'Fewer groups, or fewer rows arriving to be grouped.'
   if (type === 'Index Scan' || type === 'Index Only Scan' || type === 'Bitmap Heap Scan')
     return 'The index is doing its job. The question is how many rows it still has to visit.'
-  return 'Start here. Everything else in this plan is rounding error by comparison.'
+  return 'Start with this node.'
 }
 
 export const dominantNodeRule: Rule = {
   id: 'dominant-node',
   name: 'One node owns the query',
   description:
-    'A single node accounts for most of the execution time on its own, once the time of its ' +
-    'children is excluded.',
+    'A single node accounts for 30% or more of the execution time on its own, once the time ' +
+    'of its children is excluded.',
   evaluate: (plan) => {
     if (!plan.hasTimings || plan.nodes.length < 2) return []
     if (plan.summary.totalTimeMs < T.minTotalMs) return []

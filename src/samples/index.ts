@@ -82,9 +82,10 @@ order by oi.sku, oi.price_cents;`,
     title: 'Nested loop over an unindexed table',
     blurb: 'A 240-row sequential scan, re-run 1,096 times.',
     story:
-      'The inner Seq Scan reports 0.02ms, which looks free until you notice "loops=1096". This ' +
-      'is the case exclusive time exists for: multiply by the loop count and that one node ' +
-      'turns out to own most of the query.',
+      'The inner Seq Scan on shipping_zones reports a fraction of a millisecond, but it ran ' +
+      '1,096 times. Multiplied by the loop count it is about a third of the query. Most of the ' +
+      'rest is the Nested Loop itself, which tested its join filter on 263,040 row pairs ' +
+      '(1,096 × 240).',
     setup: [
       'set enable_hashjoin = off;',
       'set enable_mergejoin = off;',

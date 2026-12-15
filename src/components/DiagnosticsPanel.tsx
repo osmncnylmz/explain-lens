@@ -114,7 +114,7 @@ export function DiagnosticsPanel({
           <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
             {plan.hasTimings
               ? 'None of the checks below fired on this plan. That does not make the query fast, only free of the patterns this tool knows how to name. The timing view still shows where the milliseconds went.'
-              : 'This plan has no ANALYZE data, so only structural checks could run. Re-run with ANALYZE to get timings and the full set of checks.'}
+              : 'This plan has no ANALYZE data, so the checks cannot run. Re-run with EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) to get timings and findings.'}
           </p>
         </div>
       ) : (
