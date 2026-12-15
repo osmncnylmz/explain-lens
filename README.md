@@ -1,14 +1,16 @@
 # explain-lens
 
+[![CI](https://github.com/osmncnylmz/explain-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/osmncnylmz/explain-lens/actions/workflows/ci.yml)
+[![Deploy](https://github.com/osmncnylmz/explain-lens/actions/workflows/deploy.yml/badge.svg)](https://github.com/osmncnylmz/explain-lens/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Paste a PostgreSQL `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` plan and see which node is
 actually costing you the query.
 
-[![CI](https://github.com/osmncnylmz/explain-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/osmncnylmz/explain-lens/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+**Live app: [osmncnylmz.github.io/explain-lens](https://osmncnylmz.github.io/explain-lens/)**
 
-Once GitHub Pages is enabled for this repository the live app is at
-https://osmncnylmz.github.io/explain-lens/. It is a static build with no backend, so what
-gets deployed is exactly what `npm run build` produces here.
+It is a static build with no backend, so what gets deployed is exactly what `npm run build`
+produces here.
 
 ## What a plan does not tell you
 
