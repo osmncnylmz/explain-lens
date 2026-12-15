@@ -8,15 +8,19 @@ Paste a PostgreSQL `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` plan and see which 
 actually costing you the query.
 
 **Live app: [osmncnylmz.github.io/explain-lens](https://osmncnylmz.github.io/explain-lens/)**
+(five sample plans built in, no database needed)
 
-It is a static build with no backend, so what gets deployed is exactly what `npm run build`
-produces here.
+![The nested-loop sample: the plan tree coloured by self time, with its findings](docs/screenshot.png)
+
+Built with React 19, TypeScript (strict), Vite and Tailwind CSS, and tested with Vitest and
+Testing Library. It is a static build with no backend, so a plan you paste never leaves the
+browser. The self-time arithmetic lives in [`src/analysis/model.ts`](src/analysis/model.ts).
 
 ## What a plan does not tell you
 
-A query plan tells you everything, badly. In the nested-loop sample bundled here, the node
-that owns a third of the runtime prints `actual time=0.031` and looks like the cheapest
-thing in the plan, because that figure is per *loop* and the node ran 1,096 times. The
+In the nested-loop sample bundled here, the node that owns a third of the runtime prints
+`actual time=0.031` and looks like the cheapest thing in the plan, because that figure is
+per *loop* and the node ran 1,096 times. The
 number you actually want, how long a node spent doing its own work, is not printed
 anywhere. You reconstruct it by scaling every node by its loop count and subtracting its
 children.
@@ -26,11 +30,11 @@ as well, or every inner side of a nested loop looks free. And an `InitPlan` sub-
 to be subtracted from the node that *ran* it, not the node it is *printed* under; get that
 wrong and the root of an ordinary CTE query comes out with negative self time.
 
-explain-lens does that arithmetic and shows its working for every node. On top of it sits a
-small rules engine that names the pathology rather than the symptom: not "this node is
-slow" but "this bitmap outgrew work_mem and started re-checking whole pages". It runs
-entirely in the browser: no upload, no account, no network calls at runtime, and a plan you
-paste never leaves the tab.
+explain-lens does that arithmetic and shows its working for every node. A rules engine with
+nine rules then flags known problems, such as sorts that spill to disk, nested loops over
+unindexed tables and index-only scans that still read the heap, and links each finding to
+its node. It runs entirely in the browser: no upload, no account and no network calls at
+runtime.
 
 ## Quickstart
 
@@ -72,11 +76,11 @@ actual rows against estimated, loop count, buffers, sort method and heap fetches
 is colour-graded by self time and the connector into its parent is weighted by the rows
 flowing through it. Collapsible, keyboard navigable.
 
-The timing view throws the structure away and sorts every node by self time, which answers
-the question the tree makes you work for: one hotspot, or a hundred small ones?
+The timing view lists every node sorted by self time, which shows whether the cost sits in
+one node or is spread across many.
 
-Diagnostics ranks what it found worst-first, and every finding links back to the node it
-came from.
+Diagnostics lists findings worst-first, and each finding that belongs to a node links to it
+in the tree.
 
 Selecting a node opens the detail panel. It prints every field the plan reported for that
 node, including keys this code has never heard of, plus the arithmetic behind its self
@@ -88,7 +92,7 @@ row estimate. The last two are buttons.
 ## Layout
 
 No backend and no state library: plain React state. The tree and the timing bars are
-hand-written SVG and CSS rather than a chart library.
+hand-written SVG and CSS, with no chart library.
 
 ```
 src/
@@ -97,7 +101,7 @@ src/
     parse.ts               Input sanitising, shape normalising, specific error messages
     model.ts               Tree construction, exclusive time, InitPlan attribution
     heat.ts                The heat ramps and the share -> heat mapping
-    format.ts              Every number the UI prints goes through here
+    format.ts              Formatting for durations, row counts, ratios and sizes
     rules/                 One file per diagnostic rule + shared thresholds
   components/              Header, input, tree, timing, diagnostics, node detail
   samples/plans/*.json     Five real plans, captured by scripts/generate-samples.ts
@@ -105,19 +109,16 @@ src/
 scripts/generate-samples.ts  Boots PostgreSQL 18.3 in WASM and captures the above
 ```
 
-Data flows one way: text goes to `parsePlanText`, which returns a `ParsedPlan` (an
-immutable tree plus a flat list and an id index), which `analyzePlan` turns into findings.
+Data flows one way: text goes to `parsePlanText`, which returns a `ParsedPlan` (the node
+tree, a flat list of nodes and an id index), which `analyzePlan` turns into findings.
 Components read that structure and never mutate it. The only two runtime dependencies are
 `react` and `react-dom`; everything else is a build or test tool.
-
-The production bundle is 290 kB of JavaScript (87 kB gzipped) and 28 kB of CSS (6.3 kB
-gzipped), including the 30 kB of bundled sample plans.
 
 ## Getting self time right
 
 ### `Actual Total Time` is per loop
 
-Here is the inner side of the bundled nested-loop sample, verbatim:
+Here are the timing fields of the bundled nested-loop sample:
 
 ```
 Nested Loop                       actual total time = 86.030   loops = 1
@@ -126,18 +127,16 @@ Nested Loop                       actual total time = 86.030   loops = 1
   -> Seq Scan on shipping_zones   actual total time =  0.031   loops = 1096
 ```
 
-Read the numbers as printed and the `Seq Scan` is the cheapest thing in the plan. Multiply
-by its loop count and it is `0.031 × 1096 = 33.98 ms`, which is 37% of a 91 ms query and
-the single change worth making. Every inclusive time in explain-lens is
-`Actual Total Time × Actual Loops` before anything is subtracted from it.
+Read as printed, the `Seq Scan` is the cheapest node in the plan. Multiplied by its loop
+count it is `0.031 × 1096 = 33.98 ms`, 37% of the 91 ms query. Every inclusive time in
+explain-lens is `Actual Total Time × Actual Loops` before anything is subtracted from it.
 
 ### An `InitPlan` is listed in one place and executed in another
 
 A CTE, or a scalar sub-query, appears as an `InitPlan` child of the topmost node of its
 query level. It is *executed* by whichever node first reads its output, usually a
 descendant, sometimes several levels down. Subtract it where it is listed and you count it
-twice, because the descendant's own total already contains it. In the bundled CTE sample
-that is not a rounding error:
+twice, because the descendant's own total already contains it. In the bundled CTE sample:
 
 ```
 Sort                                    subtree = 76.550 ms
@@ -156,7 +155,7 @@ it really paid for, and the eight self times add up to exactly the 76.550 ms the
 spent.
 
 `SubPlan` children are attached to the node that evaluates them, so those are subtracted
-normally. The distinction matters and both are tested.
+normally. Both cases are tested.
 
 That invariant is the test:
 
@@ -164,23 +163,23 @@ That invariant is the test:
 expect(totalExclusive(plan)).toBeCloseTo(plan.root.inclusiveMs, 6)
 ```
 
-asserted against all nine real captured plans, not just synthetic ones. It is what makes
-every percentage in the UI trustworthy.
+asserted against all nine captured plans.
 
-### Children can legitimately out-measure their parent
+### Parallel plans are only partly handled
 
 Under `Gather`, a child's `Actual Loops` counts participating processes, so the children's
-summed CPU time can exceed the parent's wall time. Those nodes are clamped to zero self
-time and flagged, and the node panel says why instead of showing a negative number.
+summed CPU time can exceed the parent's wall time. The `Gather` is clamped to zero self time
+and flagged, and the node panel says why instead of showing a negative number. The workers'
+time is not yet divided back to wall-clock time, so on a parallel plan the shares of the
+nodes below a `Gather` can add up to more than 100%.
 
 The node detail panel prints the whole subtraction: subtree time, each child removed, each
 InitPlan charged here, the remainder. Any number the UI ranks by can be checked by hand.
 
 ## Diagnostics
 
-Nine rules in `src/analysis/rules/`, each in its own file with its own tests, and every
-threshold collected in `thresholds.ts` so the judgement calls are visible rather than
-buried.
+Nine rules in `src/analysis/rules/`, one per file, tested in `rules.test.ts`. All thresholds
+are in `thresholds.ts`.
 
 | Rule | Fires when |
 | --- | --- |
@@ -196,13 +195,12 @@ buried.
 
 Two things kept the noise down, and both are tested. A misestimate is reported once:
 because bad estimates propagate up the tree, a node is only flagged when no child is
-already about as wrong, so one bad scan lights up one card rather than the whole ancestor
-chain. And a `LIMIT` is not a misestimate: a node under a `LIMIT`, or under a semi or anti
+already about as wrong, so a bad scan is flagged on the scan itself and not again on each
+of its ancestors. And a `LIMIT` is not a misestimate: a node under a `LIMIT`, or under a semi or anti
 join, is cut short on purpose and legitimately returns fewer rows than estimated.
 Over-estimates there are suppressed; under-estimates still count.
 
-The healthy sample plan produces zero findings, and that is a test too. A diagnostics tool
-that always finds something is not useful.
+The healthy sample produces no findings, and a test checks that.
 
 ## Where the sample plans come from
 
@@ -219,7 +217,7 @@ disk spill is `work_mem = '64kB'` against half a million rows, giving an externa
 15.6 MB of temporary files. The nested-loop blow-up has hash and merge joins disabled and
 joins against a table with no index on it at all.
 
-The last sample is the interesting one. `VACUUM ANALYZE`, then dirty a row on most heap
+The last sample needs some setup. `VACUUM ANALYZE`, then dirty a row on most heap
 pages without re-vacuuming. The planner still believes the table is all-visible and picks
 an index-only scan, which then makes 55,391 heap fetches for 49,849 rows: exactly how a
 healthy index-only scan degrades after a write burst.
@@ -229,25 +227,23 @@ plan shapes are reproducible.
 
 ## Design
 
-The visual system has two data channels and does not let them borrow from each other.
-Connector thickness is row volume, log-scaled. Colour is time.
+Connector thickness shows the number of rows (log scale) and colour shows time.
 
 Colour is never load-bearing on its own: a heat swatch is always printed next to the
 percentage it stands for, and a finding carries an icon and a severity word as well as a
-tint. The ramps themselves are checked rather than asserted — `heat.test.ts` walks each one
-and requires WCAG relative luminance to move strictly in one direction across it, which is
+tint. `heat.test.ts` walks each ramp and requires WCAG relative luminance to move strictly in one direction across it, which is
 the property greyscale printing and colour blindness both depend on. Why those particular
 hues is written down in `heat.ts`.
 
-Both themes are designed as palettes rather than inversions, follow `prefers-color-scheme`
-by default, and the manual override persists in `localStorage`. The theme is applied by a
+The light and dark themes each have their own palette, follow `prefers-color-scheme` by
+default, and the manual override persists in `localStorage`. The theme is applied by a
 small inline script in `index.html` before first paint, so there is no flash of the wrong
 theme.
 
 The tree is a real ARIA `tree` with roving `tabindex` and arrow-key navigation: `←`/`→`
 collapse and expand, `Home`/`End` jump, `Enter` opens a node, `Escape` clears the
-selection. Focus rings are visible everywhere, each tree node carries a spoken summary of
-its own numbers rather than the whole subtree's text, and `prefers-reduced-motion` is
+selection. Focus rings are visible everywhere, each tree node's accessible name holds only
+its own numbers, not its whole subtree's text, and `prefers-reduced-motion` is
 respected. Wide content scrolls inside its own container; the page never scrolls sideways.
 
 ## Tests
@@ -271,8 +267,8 @@ nodes.
 
 ## Deployment
 
-`.github/workflows/ci.yml` runs lint, typecheck, tests and build on every push and pull
-request. `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on push to
+`.github/workflows/ci.yml` runs lint, typecheck, tests and build on pushes to `main` and on
+pull requests. `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on push to
 `main` using `actions/upload-pages-artifact` and `actions/deploy-pages`. Enable Pages with
 "GitHub Actions" as the source and the first push does the rest.
 
